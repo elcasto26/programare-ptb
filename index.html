@@ -33,8 +33,7 @@ function workloadStats(rows,mode,end){
  const valid=rows.filter(r=>/^\d{4}-(0[1-9]|1[0-2])$/.test(r.month)&&r.month>="2027-01").sort((a,b)=>a.month.localeCompare(b.month));
  const months=valid.map(r=>r.month),last=months.at(-1),selected=months.includes(end)?end:last;
  const selectedRows=valid.filter(r=>mode==="monthly"?r.month===selected:r.month<=selected);
- const all=new Map(valid.map(r=>[r.month,publishedData(r.month,r.data)])),dutyByDate=new Map();
- for(const [k,v] of all)for(const d of v.days){const p=d.acts.find(a=>a.type===P&&a.name);if(p)dutyByDate.set(iso(k,d.day),p.name)}
+ const all=new Map(valid.map(r=>[r.month,publishedData(r.month,r.data)]));
  const fields=["f","c","p","working","weekend","blocks","holiday","holidayOutside"];
  const zero=()=>Object.fromEntries(fields.map(k=>[k,0]));
  const people=new Map(),add=n=>{if(typeof n==="string"&&n.trim()&&!people.has(n))people.set(n,{name:n,...zero()})};
@@ -46,8 +45,7 @@ function workloadStats(rows,mode,end){
      if(a.type===F)person.f++;else if(a.type===C)person.c++;else if(a.type===P){
        person.p++;
        const dow=date(row.month,d.day).getDay(),holiday=v.holidays.includes(d.day);
-       const fridayBlock=dow===5&&dutyByDate.get(iso(row.month,d.day+1))===a.name&&dutyByDate.get(iso(row.month,d.day+2))===a.name;
-       const weekend=dow===0||dow===6||fridayBlock;
+       const weekend=dow===0||dow===6;
        if(weekend)person.weekend++;else if(!holiday)person.working++;
        if(holiday){person.holiday++;if(!weekend)person.holidayOutside++}
        if(dow===6)person.blocks++;
@@ -70,7 +68,7 @@ function renderWorkload(c){
  +'<div class="workload-scroll"><table class="workload-table"><thead><tr><th scope="col">Procuror</th><th scope="col">Fonduri</th><th scope="col">Contestații</th><th scope="col">Permanențe lucrătoare (zile)</th><th scope="col">Permanențe weekend (zile)</th><th scope="col">Sărbători legale (zile)</th><th scope="col">Total permanențe (zile)</th></tr></thead><tbody>'
  +v.list.map(r=>'<tr><th scope="row">'+esc(r.name)+'</th><td>'+bar(r.f,"f")+'</td><td>'+bar(r.c,"c")+'</td><td>'+bar(r.working,"p")+'</td><td>'+bar(r.weekend,"w")+'<small class="workload-detail">'+r.blocks+' '+(r.blocks===1?"weekend":"weekenduri")+'</small></td><td>'+bar(r.holiday,"h")+'</td><td><strong>'+r.p+'</strong></td></tr>').join("")
  +'</tbody><tfoot><tr class="workload-total"><th scope="row">Total</th><td>'+v.totals.f+'</td><td>'+v.totals.c+'</td><td>'+v.totals.working+'</td><td>'+v.totals.weekend+'<small class="workload-detail">'+v.totals.blocks+' weekenduri</small></td><td>'+v.totals.holiday+'</td><td>'+v.totals.p+'</td></tr></tfoot></table></div>'
- +'<p class="muted">Luni incluse: '+v.used.map(k=>esc(workloadMonthName(k))).join(", ")+'. O permanență = 24 de ore. Weekendul include sâmbăta și duminica, plus vinerea dacă procurorul este același în toate cele trei zile. Blocurile se numără o singură dată, în luna sâmbetei. Sărbătorile legale sunt evidențiate separat, inclusiv cele din weekend; nu se adună din nou la total. Zile lucrătoare + zile de weekend + sărbători din afara weekendului ('+v.totals.holidayOutside+') = total permanențe. Barele compară numărul de repartizări, nu timpul efectiv sau complexitatea dosarelor.</p></section>';
+ +'<p class="muted">Luni incluse: '+v.used.map(k=>esc(workloadMonthName(k))).join(", ")+'. O permanență = 24 de ore. Weekendul include exclusiv sâmbăta și duminica. Vinerea este zi lucrătoare dacă nu este sărbătoare legală, chiar dacă procurorul asigură și weekendul. Blocurile se numără o singură dată, în luna sâmbetei. Sărbătorile legale sunt evidențiate separat, inclusiv cele din weekend; nu se adună din nou la total. Zile lucrătoare + zile de weekend + sărbători din afara weekendului ('+v.totals.holidayOutside+') = total permanențe. Barele compară numărul de repartizări, nu timpul efectiv sau complexitatea dosarelor.</p></section>';
  $("workloadmode").onchange=e=>{workloadMode=e.target.value;render()};
  $("workloadmonth").onchange=e=>{workloadMonth=e.target.value;render()};
  $("workloadrefresh").onclick=async()=>{try{await fetchPublishedRows();if(tab==="workload")render();msg("Grafic actualizat pe baza programărilor publicate.")}catch(e){report(e)}};
